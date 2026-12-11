@@ -1,18 +1,20 @@
 """
 FAISS vector database for patch embeddings of adaptively encoded MFA models.
 
-Loads one adaptive MFA file, extracts scalar control-point patches from every
-tensor product in the model, embeds them with a trained patch autoencoder
-encoder (reused from mfa_faiss), and stores the latent vectors in a single
-FAISS index. Rows are grouped by tensor in tensor order.
+Loads one adaptive MFA file, extracts scalar control-point patches from the
+selected tensor products in the model (by default only the last tensor, the
+deepest refinement level), embeds them with a trained patch autoencoder
+encoder, and stores the latent vectors in a single FAISS index. Rows are
+grouped by tensor in tensor order.
 
 Saved alongside the index:
     patch bounds : one row per vector,
                    [gid, tensor_idx, ix_min, iy_min, iz_min, ix_max, iy_max, iz_max]
                    (control-point indices local to the parent tensor)
     tensor info  : one row per tensor,
-                   [gid, tensor_idx, nx, ny, nz, npx, npy, npz, row_start, row_count]
-                   (row_start/row_count locate the tensor's vectors in the index)
+                   [gid, tensor_idx, nx, ny, nz, npx, npy, npz, row_start, row_count, n_dropped]
+                   (one row per selected tensor; row_start/row_count locate the tensor's vectors in the index;
+                   n_dropped counts patches dropped for containing non-finite control points)
 """
 
 import argparse
@@ -26,7 +28,15 @@ import mfa
 import numpy as np
 import torch
 
-from tensor_patch_data import PATCH_BOUNDS_COLUMNS, TENSOR_INFO_COLUMNS, extract_block_patches
+from tensor_patch_data import (
+    N_DROPPED_COL,
+    PATCH_BOUNDS_COLUMNS,
+    ROW_COUNT_COL,
+    ROW_START_COL,
+    TENSOR_INFO_COLUMNS,
+    extract_block_patches,
+    parse_tensor_selection,
+)
 
 # reuse the encoder loading and inference helpers from mfa_faiss without duplicating code
 # mfa_faiss/embed_vector_db.py has the same module name as this file, so load it under a distinct name
@@ -58,6 +68,7 @@ def build_embedding_database(
     patch_z=4,
     batch_size=4096,
     timestep=None,
+    tensor_sel=-1,
 ):
     w = diy.mpi.MPIComm()
     master = diy.Master(w)
@@ -73,7 +84,7 @@ def build_embedding_database(
 
     def collect_block_patches(block, cp):
         patch_vectors, patch_bounds, tensor_info = extract_block_patches(
-            block, cp, patch_x, patch_y, patch_z, row_offset=n_rows[0]
+            block, cp, patch_x, patch_y, patch_z, row_offset=n_rows[0], tensor_sel=tensor_sel
         )
         n_rows[0] += patch_vectors.shape[0]
         all_patch_vectors.append(patch_vectors)
@@ -91,8 +102,11 @@ def build_embedding_database(
 
     if patch_vectors.shape[0] == 0:
         raise ValueError(f"No patches could be extracted from {infile}")
-    if int(tensor_info[:, -1].sum()) != patch_vectors.shape[0]:
+    if int(tensor_info[:, ROW_COUNT_COL].sum()) != patch_vectors.shape[0]:
         raise ValueError("Sum of per-tensor patch counts does not match total patch count")
+    n_dropped = int(tensor_info[:, N_DROPPED_COL].sum())
+    if n_dropped:
+        print(f"\nWarning: dropped {n_dropped} patches containing non-finite control points")
 
     print(
         f"\nRaw patch vectors: shape={patch_vectors.shape}, min={patch_vectors.min():.6f}, "
@@ -113,12 +127,17 @@ def build_embedding_database(
         raise ValueError(
             f"Unexpected latent vector shape {latent_vectors.shape}, expected {(patch_vectors.shape[0], latent_dim)}"
         )
+    if not np.isfinite(latent_vectors).all():
+        bad = int(np.count_nonzero(~np.isfinite(latent_vectors).all(axis=1)))
+        raise ValueError(f"{bad} latent vectors contain non-finite values")
 
     print(
         f"Latent vectors: shape={latent_vectors.shape}, min={latent_vectors.min():.6f}, "
         f"max={latent_vectors.max():.6f}"
     )
-    for gid, tensor_idx, *_, row_start, row_count in tensor_info:
+    for row in tensor_info:
+        gid, tensor_idx = row[0], row[1]
+        row_start, row_count = row[ROW_START_COL], row[ROW_COUNT_COL]
         if row_count == 0:
             continue
         lat = latent_vectors[row_start:row_start + row_count]
@@ -165,6 +184,12 @@ if __name__ == "__main__":
         default=None,
         help="timestep label for output file names (default: leading part of infile name before the first '-')",
     )
+    parser.add_argument(
+        "--tensor",
+        default="last",
+        help="tensor(s) to embed: 'last' (default, deepest refinement level), 'all', or an integer tensor index "
+        "(negative counts from the end)",
+    )
     args = parser.parse_args()
 
     build_embedding_database(
@@ -176,4 +201,5 @@ if __name__ == "__main__":
         patch_z=args.patch_z,
         batch_size=args.batch_size,
         timestep=args.timestep,
+        tensor_sel=parse_tensor_selection(args.tensor),
     )

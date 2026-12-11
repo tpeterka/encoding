@@ -9,6 +9,17 @@ tensor t, the latent vectors of its patches form a matrix V_t of shape
     rms_patch_norm      ||V_t||_F / sqrt(n_patches_t), comparable across tensors
                         with different patch counts
     per-patch norms     ||v_i|| for every patch (saved for later queries)
+    latent mean         mu_t = mean_i v_i, shape (latent_dim,)
+    latent covariance   Sigma_t = mean_i (v_i - mu_t)(v_i - mu_t)^T, shape (latent_dim, latent_dim)
+                        (population covariance, so rms_patch_norm^2 = ||mu_t||^2 + tr(Sigma_t))
+
+The latent mean and covariance summarize the distribution of patch embeddings
+of each tensor; timestep_similarity.py compares two timesteps using these
+summaries without going back to individual patches.
+
+n_patches_t counts only the patches kept in the index; patches dropped by
+embed_vector_db.py for containing non-finite control points are reported but
+not included.
 """
 
 import argparse
@@ -16,6 +27,14 @@ import os
 
 import faiss
 import numpy as np
+
+from tensor_patch_data import (
+    N_DROPPED_COL,
+    PATCH_BOUNDS_COLUMNS,
+    ROW_COUNT_COL,
+    ROW_START_COL,
+    normalize_tensor_info,
+)
 
 
 def extract_vectors(index):
@@ -36,38 +55,56 @@ def compute_tensor_norms(timestep, output_dir="output"):
     print(f"Loading {bounds_path} ...")
     bounds = np.load(bounds_path)
     print(f"Loading {tensor_info_path} ...")
-    tensor_info = np.load(tensor_info_path)
+    tensor_info = normalize_tensor_info(np.load(tensor_info_path))
 
-    if bounds.ndim != 2 or bounds.shape[1] != 8:
-        raise ValueError(f"Expected patch bounds with shape (n, 8), got {bounds.shape}")
-    if tensor_info.ndim != 2 or tensor_info.shape[1] != 10:
-        raise ValueError(f"Expected tensor info with shape (n_tensors, 10), got {tensor_info.shape}")
+    if bounds.ndim != 2 or bounds.shape[1] != len(PATCH_BOUNDS_COLUMNS):
+        raise ValueError(f"Expected patch bounds with shape (n, {len(PATCH_BOUNDS_COLUMNS)}), got {bounds.shape}")
     if bounds.shape[0] != index.ntotal:
         raise ValueError(
             f"Patch-bounds row count {bounds.shape[0]} does not match index size {index.ntotal}"
         )
-    if int(tensor_info[:, 9].sum()) != index.ntotal:
+    if int(tensor_info[:, ROW_COUNT_COL].sum()) != index.ntotal:
         raise ValueError("Sum of per-tensor patch counts does not match index size")
 
     vectors = extract_vectors(index)
+    if not np.isfinite(vectors).all():
+        bad = int(np.count_nonzero(~np.isfinite(vectors).all(axis=1)))
+        raise ValueError(
+            f"{bad} vectors in {index_path} contain non-finite values; "
+            "rerun embed_vector_db.py to drop patches with non-finite control points"
+        )
     patch_norms = np.linalg.norm(vectors, axis=1)
 
     n_tensors = tensor_info.shape[0]
     frobenius_norms = np.zeros(n_tensors, dtype=np.float64)
     rms_patch_norms = np.zeros(n_tensors, dtype=np.float64)
-    patch_counts = tensor_info[:, 9].copy()
+    patch_counts = tensor_info[:, ROW_COUNT_COL].copy()
+    dropped_counts = tensor_info[:, N_DROPPED_COL].copy()
+    latent_dim = index.d
+    latent_means = np.zeros((n_tensors, latent_dim), dtype=np.float64)
+    latent_covs = np.zeros((n_tensors, latent_dim, latent_dim), dtype=np.float64)
 
     print(f"\nPer-tensor latent norms: timestep {timestep}, {index.ntotal} vectors, dimension {index.d}")
-    print(f"  {'gid':>4} {'tensor':>6} {'nctrl_pts':>16} {'patches':>8} {'frobenius':>14} {'rms_patch':>12}")
-    for t, (gid, tensor_idx, nx, ny, nz, _, _, _, row_start, row_count) in enumerate(tensor_info):
+    print(f"  {'gid':>4} {'tensor':>6} {'nctrl_pts':>16} {'patches':>8} {'dropped':>8} {'frobenius':>14} {'rms_patch':>12}")
+    for t, row in enumerate(tensor_info):
+        gid, tensor_idx, nx, ny, nz = row[:5]
+        row_start, row_count, n_dropped = row[ROW_START_COL], row[ROW_COUNT_COL], row[N_DROPPED_COL]
         if row_count > 0:
             rows = slice(row_start, row_start + row_count)
             if not np.all(bounds[rows, 0] == gid) or not np.all(bounds[rows, 1] == tensor_idx):
                 raise ValueError(f"Patch bounds rows {row_start}..{row_start + row_count} do not belong to tensor {tensor_idx}")
             frobenius_norms[t] = np.linalg.norm(vectors[rows].astype(np.float64))
             rms_patch_norms[t] = frobenius_norms[t] / np.sqrt(row_count)
+            v = vectors[rows].astype(np.float64)
+            latent_means[t] = v.mean(axis=0)
+            centered = v - latent_means[t]
+            latent_covs[t] = centered.T @ centered / row_count
+            # sanity: r^2 = ||mu||^2 + tr(Sigma)
+            r2 = latent_means[t] @ latent_means[t] + np.trace(latent_covs[t])
+            if not np.isclose(r2, rms_patch_norms[t] ** 2, rtol=1e-6):
+                raise ValueError(f"Tensor {tensor_idx}: ||mu||^2 + tr(Sigma) = {r2} != rms_patch_norm^2 = {rms_patch_norms[t] ** 2}")
         print(
-            f"  {gid:>4} {tensor_idx:>6} {f'{nx}x{ny}x{nz}':>16} {row_count:>8} "
+            f"  {gid:>4} {tensor_idx:>6} {f'{nx}x{ny}x{nz}':>16} {row_count:>8} {n_dropped:>8} "
             f"{frobenius_norms[t]:>14.6f} {rms_patch_norms[t]:>12.6f}"
         )
 
@@ -85,6 +122,9 @@ def compute_tensor_norms(timestep, output_dir="output"):
         frobenius_norms=frobenius_norms,
         rms_patch_norms=rms_patch_norms,
         patch_counts=patch_counts,
+        dropped_counts=dropped_counts,
+        latent_means=latent_means,
+        latent_covs=latent_covs,
         patch_norms=patch_norms,
         patch_bounds=bounds,
         tensor_info=tensor_info,
