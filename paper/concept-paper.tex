@@ -1,0 +1,489 @@
+%---------------------------------------------------------------------------
+%
+% Tom Peterka
+% Argonne National Laboratory
+% 9700 S. Cass Ave.
+% Argonne, IL 60439
+% tpeterka@mcs.anl.gov
+%
+% All rights reserved. May not be used, modified, or copied
+% without permission
+%
+%----------------------------------------------------------------------------
+%
+% preamble
+%
+\documentclass[11pt,letterpaper]{article}
+\usepackage{times} % more compact than default font
+\usepackage[pdftex]{hyperref}
+\usepackage[pdftex]{graphicx}
+\graphicspath{./}
+\DeclareGraphicsExtensions{.pdf,.jpeg,.jpg,.png}
+\usepackage{url}
+\usepackage{cite}
+\usepackage[small,bf]{caption}
+\usepackage{fancyhdr}
+\usepackage[sf,bf,compact]{titlesec} % sans serif, bold sections
+\usepackage{multicol}
+\usepackage{pdfpages}
+\usepackage{lscape}
+\usepackage{subfigure}
+\usepackage{wrapfig}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{bm}                              % bold math
+\usepackage[margin=1.0in]{geometry} % 1" margin all sides
+\thispagestyle{empty} % page number at bottom
+% reduce spacing in itemize
+\setitemize[1]{topsep=0pt,partopsep=0pt,itemsep=-0.5\parskip,parsep=\parskip}
+
+\usepackage[multiple]{footmisc}
+% \def\blfootnote{\xdef\@thefnmark{}\@footnotetext}
+% \long\def\symbolfootnote[#1]#2{\begingroup\def\thefootnote{\fnsymbol{footnote}}
+% \footnote[#1]{#2}\endgroup}
+
+% itemize, enumerate shortcuts
+\newcommand{\bi}{\begin{itemize}}
+\newcommand{\ei}{\end{itemize}}
+\newcommand{\be}{\begin{enumerate}}
+\newcommand{\ee}{\end{enumerate}}
+\newcommand{\im}{\item}
+%
+
+% transparency in pdf images
+\pdfpageattr {/Group << /S /Transparency /I true /CS /DeviceRGB>>}
+
+% heading sizes and fonts
+\usepackage{titlesec}
+\titleformat*{\section}{\normalsize\bfseries\sffamily}
+\titleformat*{\subsection}{\small\bfseries\sffamily}
+\titleformat*{\subsubsection}{\footnotesize\bfseries\sffamily}
+\titleformat*{\paragraph}{\footnotesize\bfseries\sffamily}
+\titleformat*{\subparagraph}{\footnotesize\bfseries\sffamily}
+
+% remarks and personalized notes
+\RequirePackage{color}
+\usepackage{soul}   % for \st = strikethrough
+\definecolor{RED}{rgb}{1,0,0}
+\definecolor{BLUE}{rgb}{0,0,1}
+\definecolor{GREEN}{rgb}{0,1,0}
+\definecolor{DARKGREEN}{rgb}{0,.5,0}
+\newcommand{\Remark}[1]{{\color{RED}\sf Remark: {#1}}}
+\newcommand{\Todo}[1]{{\color{RED}\sf TODO: {#1}}}
+\newcommand{\tp}[1]{{\color{RED}\sf TP: {#1}}}
+\newcommand{\fix}[2]{{\color{RED} \st{#1}}{\color{BLUE} {#2}}}
+
+%----------------------------------------------------------------------------
+
+\begin{document}
+
+\begin{center}
+    {\normalsize\bfseries\sffamily Semantic Search of Scientific Data Through Vector Embedding} \\
+    Tom Peterka \\
+    Argonne National Laboratory \\
+    tpeterka@mcs.anl.gov \\
+    \vspace{0.05in}
+\end{center}
+
+% ----------------------------------------------------------------
+
+\section {Introduction}
+
+Vector embedding of text is a staple of modern AI architecture, enabling not only efficient inference of the next token but semantic search and query and high-level reasoning.
+To a lesser extent, embedding of numerical data has also been addressed in the AI community, mainly for application to tabular data in database records.
+The semantic search and query of structured and unstructured scientific data, however, remains an unexplored area of research.
+This is mainly due to the highly irregular and application-dependent nature of scientific data, the broad diversity of semantic meaning contained in the data, and the wide range of queries hypothesized about the data.
+In this research, we will explore the viability of vector embedding of scientific data for the purpose of semantic search.
+We explore various versions and representations of datasets: raw data values, transformed representations of data sets, and derived features extracted from data, whether in discrete or transformed versions.
+The nature of the data transformations are what we call \textit{homomorphic representations}: functional, continuous, implicit representations that serve as surrogates for the raw discrete values and that allow further downstream processing without having to revert back to the original representation.
+
+\vspace{0.1in}
+
+\noindent \fbox{
+    \parbox{\textwidth - 0.15in} {
+        \textbf{\sffamily Scientific Hypothesis:} Scientific data can be indexed and accessed through appropriate embeddings in a vector database, enabling semantic searching and querying of scientific data. Furthermore, performing the embedding on a homomorphic representation of the data rather as opposed to the raw data can improve performance, save space, and improve the quality of search and query results. Even more efficient and meaningful semantics can be captured from derived features extracted from original data through the vector embedding in feature space as opposed to original data space.
+    }
+}
+
+%----------------------------------------------------------------------------
+
+\section {Related Work}
+
+\subsection {Data Representations}
+
+\bi
+\im Raw discrete data
+\im Homomorphic representations
+    \bi
+    \im Implicit neural representations
+    \im Spline representations
+    \ei
+\im Feature grids
+\ei
+
+\subsection {Vector Embeddings, Vector Databases}
+
+\subsection {Embedding Models for Numeric Data}
+
+Existing work on embedding of numerical data focuses on tabular data in spreadsheets or database records \href{https://arxiv.org/pdf/2502.11596?}{[ref]}.
+According to Google AI Overview, vector embedding models for purely numeric or tabular data focus on mapping continuous scalars, coordinates, or multi-attribute table rows into structured, high-dimensional dense spaces. Unlike standard text models (like OpenAI or BERT) which process language, numeric embedding models preserve mathematical magnitude, distance, and non-linear feature interactions.
+
+Specialized tabular embedding models include:
+
+FT-Transformer (Feature Tokenizer Transformer) \href{https://proceedings.neurips.cc/paper_files/paper/2021/file/9d86d83f925f2149e9edb0ac3b49229c-Paper.pdf}{[ref]}
+maps individual continuous numeric values into a high-dimensional vector space using a "Feature Tokenizer."
+
+TabNet \href{https://ojs.aaai.org/index.php/AAAI/article/download/16826/16633}{[ref]}
+is an attentional architecture from Google that uses sequential attention to select specific numeric features at each decision step, outputting meaningful intermediate embeddings.
+
+TransTab (Transferable Tabular Transformer) \href{https://proceedings.neurips.cc/paper_files/paper/2022/file/1377f76686d56439a2bd7a91859972f5-Paper-Conference.pdf}{[ref]}
+is designed to encode heterogeneous data rows into stable embeddings, converting each row in the table to a generalizable
+embedding vector, and then applying stacked transformers for feature encoding.
+
+Saint (Structured Amortized Implicit Neural Translation) \href{https://table-representation-learning.github.io/assets/papers/saint_improved_neural_networks.pdf}{[ref]}
+applies self-attention over both the columns and rows of a table to generate highly predictive row-level vector representations.
+
+Simple numerical feature embedding models include:
+
+Piecewise Linear Encoding (PLE): Divides a continuous numeric scale into discrete intervals (bins) and learns linear interpolation within each interval. This is similar to the feature grid approach used in INR.
+
+Autoencoders \href{https://proceedings.iclr.cc/paper_files/paper/2025/file/c1ba41c694834aeef91ae161711d4939-Paper-Conference.pdf}{[ref]}
+are neural networks trained to compress numeric input vectors into a lower-dimensional bottleneck layer and reconstruct them. The latent space is used for the vector embedding. This is the approach we investigated in our baseline experiments.
+Autoencoders have been used for embedding in graph neural networks \href{https://arxiv.org/pdf/1611.07308}{[ref]}
+and as part of the general class of MLP embedding models \href{https://proceedings.neurips.cc/paper_files/paper/2022/file/9e9f0ffc3d836836ca96cbf8fe14b105-Paper-Conference.pdf}{[ref]}.
+
+\subsection {Uses of Vector Embeddings}
+
+%----------------------------------------------------------------------------
+
+\section {Methodology}
+
+\subsection {Data Representations}
+
+\bi
+\im Raw data. Embed data points in original and downsampled resolution.
+\im Feature grid from FHash. Embed hash table values.
+\im Spline model from MFA. Several sizes of models, embed control points.
+\ei
+
+\subsection {Embedding Models}
+\bi
+\im Simple concatenation of patch-wise data points
+\im Small autoencoder
+\im \Todo{}
+\ei
+
+\subsection {Queries}
+\bi
+\im Timestep similarity metric baseline
+\im Dataset similarity
+\im Temporal similarity
+\im Spatial similarity
+\im \Todo{}
+\ei
+
+\subsection {Test Datasets}
+
+\bi
+
+\im Argon bubble dataset. 241 timesteps of an time-evolving volume of size 128 x 128 x 256.
+Figure~\ref{fig:argon} shows the six timesteps of the Argon bubble dataset used in this experiment. Organized in 3 groups of two adjacent timesteps, the figure shows that the adjacent timesteps ([0, 1], [119, 120], and [239, 240] are similar to their adjacent neighbor and dissimilar from timesteps farther apart in time, as the bubble gradually grows in height.
+
+\im MFA model of various timesteps of the Argon bubble dataset, in two different resolutions of control points: 64 x 64 x 128 (32X compression) and 32 x 32 x 64 (256X compression). (The compression factor derives from both 8X and 64X resp. fewer control points than original input points and additionally through the internal model format of the MFA, which separates geometry coordinates from science variables, compressing the geometry coordinates for a regular grid dataset much further.)
+\im \Todo{more datasets}
+
+\ei
+
+\begin{figure*}[h!]
+    \centering
+    \includegraphics[width=0.14\textwidth]{figs/argon_0_crop.png}
+    \includegraphics[width=0.14\textwidth]{figs/argon_1_crop.png}
+    \hspace{0.25in}
+    \includegraphics[width=0.14\textwidth]{figs/argon_119_crop.png}
+    \includegraphics[width=0.14\textwidth]{figs/argon_120_crop.png}
+    \hspace{0.25in}
+    \includegraphics[width=0.14\textwidth]{figs/argon_239_crop.png}
+    \includegraphics[width=0.14\textwidth]{figs/argon_240_crop.png}
+    \caption{From left to right, Argon bubble timesteps 0, 1, space, 119, 120, space 239, 240.}
+    \label{fig:argon}
+\end{figure*}
+
+%----------------------------------------------------------------------------
+
+\section {Results}
+
+\subsection {Across-Timestep Similarity Test}
+
+A correct vector embedding should exhibit strong correlation between distance in the vector space and distance in the data space.
+In this test, timesteps that are near in time should have small vector distances compared with timesteps that are farther apart in time.
+Vector embeddings with strong timestep similarity will be considered usable, and those without will be discarded.
+Vector similarity is computed as the Frobenius norm of the individual patch vectors between two timesteps, i.e., the L2 norm of the patch vector L2 norms.
+The magnitude of the Frobenius norm depends on the number of patches and corresponding patch vectors in the timestep.
+Different input representations generate different numbers of patch vectors, so the magnitude of the Frobenius norm should not be compared across different representations without a further normalization step.
+% We include a normalized Frobenius norm as well, or mean square norm, which is $F / sqrt(m \times n)$, where $F$ is the Frobenius norm, and $m, n$ are the number of patch vectors and the size of a patch vector,  respectively.
+However, across timesteps for the same representation, a direct comparison can be made.
+
+\begin{table}[h!]
+    \caption{Correlation Between Vector Similarity and Timestep Similarity}
+    \label{tab:results-timestep-similarity}
+    \begin{tabular}{ | p{0.20\textwidth} | p{0.10\textwidth}  | p{0.07\textwidth} | p{0.10\textwidth}  | p{0.10\textwidth} | }
+        \hline
+        \textbf{Representation} & \textbf{Num. Vectors} & \textbf {Vector Size} & \textbf{Timesteps} & \textbf{Frobenius Norm} \\
+        \hline
+        Raw Data            & 149,940 & 64 & 0,   1    & 1.939   \\
+                            &         &    & 119, 120  & 1.832   \\
+                            &         &    & 239, 240  & 1.737   \\
+                            &         &    & 0,   119  & 99.330  \\
+                            &         &    & 120, 240  & 97.400  \\
+                            &         &    & 0,   240  & 120.467 \\
+        \hline
+        Feature Grid        & 149,940 & 128 & 0,   1   & 121.826 \\
+                            &         &     & 119, 120 & 213.108 \\
+                            &         &     & 239, 240 & 308.643 \\
+                            &         &     & 0,   119 & 157.869 \\
+                            &         &     & 120, 240 & 156.002 \\
+                            &         &     & 0,   240 & 253.424 \\
+        \hline
+        MFA (32x smaller)   & 18,522  & 64  & 0,   1   & 2.864   \\
+                            &         &     & 119, 120 & 2.671   \\
+                            &         &     & 239, 240 & 2.705   \\
+                            &         &     & 0,   119 & 100.076 \\
+                            &         &     & 120, 240 & 97.441  \\
+                            &         &     & 0,   240 & 102.748 \\
+        \hline
+        MFA (256X smaller)  & 2,100   & 64  & 0,   1   & 0.810   \\
+                            &         &     & 119, 120 & 0.800   \\
+                            &         &     & 239, 240 & 0.740   \\
+                            &         &     & 0,   119 & 42.880  \\
+                            &         &     & 120, 240 & 41.032  \\
+                            &         &     & 0,   240 & 42.163  \\
+        \hline
+   \end{tabular}
+\end{table}
+
+Table~\ref{tab:results-timestep-similarity} shows that raw data and both sizes of the MFA show good correspondence between vector similarity and timestep similarity. Timesteps that are adjacent to each other in time ([0, 1], [119, 120], and [239, 240]) have a vector difference that is approximately 50X smaller than timesteps that are far apart from each other ([0, 119], [120, 240], and [0, 240]). This holds for both the Frobenius norm and the normalized Frobenius norm. On the contrary, the feature grid representation shows no such correspondence between vector similarity and timestep similarity. From these results we conclude that the MFA representation (which is homomorphic) is as good as raw data for a vector embedding, while the feature grid (which is not homomorphic) is not a usable representation for embedding.
+
+\Todo{We will investigate the feature grid further to ensure that we encoded it correctly (check with Jason) and whether changing the embedding model changes our findings}.
+
+\subsection{Embedding Model Test}
+
+Next we consider using a small autoencoder for the embedding model. The encoder and decoder each have three linear layers with ReLU activation functions.
+The latent space at the bottleneck layer is used as the embedding vector.
+The following experiment is a small ablation study to investigate the effect of the input patch size (input dimension) and the latent dimension on the MSE loss of the autoencoder.
+The input dataset is the set of control points from the two resolutions of MFA models of the Argon bubble data. Batches of size 4096 patches are drawn from the control points of 25 timesteps separated by 10 time units (0, 10, 20 ,..., 220, 230, 240). The number of control points per patch (patch size and corresponding input dim.) are given in Table~\ref{tab:results-patch-vector-size}.10\% of the samples are held out as the validation set.
+50 training epochs were used in this test.
+
+\begin{table}[h!]
+    \caption{Patch Size and Embedding Vector Size Ablation Study}
+    \label{tab:results-patch-vector-size}
+    \begin{tabular}{ | p{0.20\textwidth} | p{0.10\textwidth} | p{0.10\textwidth}  | p{0.10\textwidth} | p{0.10\textwidth}  | p{0.10\textwidth} | }
+        \hline
+        \textbf{Representation} & \textbf{Patch Size} & \textbf{Input Dim.} & \textbf {Vector Size} & \textbf{Training Loss}& \textbf{Validation Loss} \\
+        \hline
+        MFA (32X smaller)   & 4x4x4 & 64  & 8   & 0.514 & 0.527 \\
+                            &       &     & 16  & 0.379 & 0.383 \\
+                            &       &     & 32  & 0.235 & 0.238 \\
+                            & 6x6x6 & 216 & 32  & 0.507 & 0.479 \\
+                            &       &     & 64  & 0.461 & 0.436 \\
+                            &       &     & 128 & 0.441 & 0.416 \\
+                            & 8x8x8 & 512 & 64  & 0.662 & 0.759 \\
+                            &       &     & 128 & 0.665 & 0.744 \\
+                            &       &     & 256 & 0.590 & 0.749 \\
+        \hline
+        MFA (256X smaller)  & 4x4x4 & 64  & 8   & 0.484 & 0.524 \\
+                            &       &     & 16  & 0.374 & 0.391 \\
+                            &       &     & 32  & 0.282 & 0.294 \\
+                            & 6x6x6 & 216 & 32  & 0.518 & 0.621 \\
+                            &       &     & 64  & 0.506 & 0.600 \\
+                            &       &     & 128 & 0.485 & 0.578 \\
+                            & 8x8x8 & 512 & 64  & 0.625 & 0.676 \\
+                            &       &     & 128 & 0.612 & 0.676 \\
+                            &       &     & 256 & 0.598 & 0.650 \\
+        \hline
+   \end{tabular}
+\end{table}
+
+Table~\ref{tab:results-patch-vector-size} shows that for this embedding model and training dataset, smaller patch size is better (4 x 4 x 4 = 64).
+We increased latent dimension up to approximately $1/2$ the input dimension, in order to retain some compression in the latent space.
+We will see in Table~\ref{tab:results-concat-embed} that even when the patch size is larger (6 x 6 x 6 and 8 x 8 x 8), that the embedding vector similarity still correlates with data similarity quite well, indicating that the autoencoder embedding model is not very sensitive to training and validation loss.
+\Todo{Confirm with different input datasets.}
+In practice, the patch size ought to reflect the size of the features we wish to encode. 4 x 4 x 4 is a relatively localized patch for a small-scale feature. We will investigate different model architectures, numbers of layers, and number of timesteps to include in the training dataset to accommodate a range of patch sizes.
+
+\begin{table}[h!]
+    \caption{Vector Similarity and Timestep Similarity for Different Vector Embedding Models}
+    \label{tab:results-concat-embed}
+    \begin{tabular}{ | p{0.20\textwidth} | p{0.15\textwidth} | p{0.10\textwidth}  | p{0.07\textwidth} | p{0.07\textwidth}  | p{0.10\textwidth}  | p{0.10\textwidth} | }
+        \hline
+        \textbf{Representation} & \textbf{Embedding Model} & \textbf{Num. Vectors} & \textbf{Patch Size} & \textbf{Vector Size} & \textbf{Timesteps} & \textbf{Frobenius Norm} \\
+        \hline
+        MFA (32x smaller)   & Autoencoder   & 18,522  & 4x4x4 & 32   & 0,   1   & 35.313   \\
+                            &               &         &       &      & 119, 120 & 33.411   \\
+                            &               &         &       &      & 239, 240 & 33.699   \\
+                            &               &         &       &      & 0,   119 & 1639.540 \\
+                            &               &         &       &      & 120, 240 & 1595.420 \\
+                            &               &         &       &      & 0,   240 & 2141.057 \\
+        \hline
+        MFA (32x smaller)   & Autoencoder   & 3,600   & 6x6x6 & 128  & 0,   1   & 31.183   \\
+                            &               &         &       &      & 119, 120 & 27.584   \\
+                            &               &         &       &      & 239, 240 & 30.112   \\
+                            &               &         &       &      & 0,   119 & 1060.940 \\
+                            &               &         &       &      & 120, 240 & 1031.986 \\
+                            &               &         &       &      & 0,   240 & 1323.210 \\
+        \hline
+        MFA (32x smaller)   & Autoencoder   & 1,458   & 8x8x8 & 256  & 0,   1   & 18.193   \\
+                            &               &         &       &      & 119, 120 & 16.722   \\
+                            &               &         &       &      & 239, 240 & 16.744   \\
+                            &               &         &       &      & 0,   119 & 693.535  \\
+                            &               &         &       &      & 120, 240 & 630.625  \\
+                            &               &         &       &      & 0,   240 & 743.103  \\
+        \hline
+        MFA (256X smaller)  & Autoencoder   & 2,100   & 4x4x4 &  64  & 0,   1   & 11.263  \\
+                            &               &         &       &      & 119, 120 & 11.384  \\
+                            &               &         &       &      & 239, 240 & 10.182  \\
+                            &               &         &       &      & 0,   119 & 543.374 \\
+                            &               &         &       &      & 120, 240 & 518.361 \\
+                            &               &         &       &      & 0,   240 & 635.824 \\
+        \hline
+        MFA (256X smaller)  & Autoencoder   & 432     & 6x6x6 &  128 & 0,   1   & 6.109   \\
+                            &               &         &       &      & 119, 120 & 7.019   \\
+                            &               &         &       &      & 239, 240 & 5.605   \\
+                            &               &         &       &      & 0,   119 & 323.507 \\
+                            &               &         &       &      & 120, 240 & 332.825 \\
+                            &               &         &       &      & 0,   240 & 347.387 \\
+        \hline
+        MFA (256X smaller)  & Autoencoder   & 144     & 8x8x8 &  256 & 0,   1   & 3.122   \\
+                            &               &         &       &      & 119, 120 & 3.858   \\
+                            &               &         &       &      & 239, 240 & 3.296   \\
+                            &               &         &       &      & 0,   119 & 249.709 \\
+                            &               &         &       &      & 120, 240 & 243.014 \\
+                            &               &         &       &      & 0,   240 & 240.979 \\
+        \hline
+   \end{tabular}
+\end{table}
+
+Table~\ref{tab:results-concat-embed} shows the latent embedding is preserving the temporal structure: nearby timesteps remain close in vector space; distant timesteps are farther apart, and this matches what we see with concatenated raw patches of control points.
+Timesteps that are 120 time units apart have approximately 30-40X larger vector distance than adjacent timesteps, and timesteps 240 units apart are approximately 50X farther in vector distance than adjacent timesteps.
+This holds for several different patch and vector sizes for our embedding model, despite the loss of the embedding model growing with patch and vector size (Table~\ref{tab:results-patch-vector-size}).
+This makes the embedding credible as a replacement representation for vector similarity.
+Patch embeddings inferred from a shared autoencoder provide a lower-dimensional vector representation, than raw patches, making autoencoder embedding an attractive approach.
+
+\subsection {Within-Timestep Similarity Test}
+
+\begin{figure*}[h!]
+    \centering
+    \includegraphics[width=0.14\textwidth]{figs/argon_0_vecdiff_4x4x4_crop.png}
+    \includegraphics[width=0.14\textwidth]{figs/argon_1_vecdiff_4x4x4_crop.png}
+    \hspace{0.25in}
+    \includegraphics[width=0.14\textwidth]{figs/argon_119_vecdiff_4x4x4_crop.png}
+    \includegraphics[width=0.14\textwidth]{figs/argon_120_vecdiff_4x4x4_crop.png}
+    \hspace{0.25in}
+    \includegraphics[width=0.14\textwidth]{figs/argon_239_vecdiff_4x4x4_crop.png}
+    \includegraphics[width=0.14\textwidth]{figs/argon_240_vecdiff_4x4x4_crop.png}
+    \\
+    \includegraphics[width=0.14\textwidth]{figs/argon_0_vecdiff_8x8x8_crop.png}
+    \includegraphics[width=0.14\textwidth]{figs/argon_1_vecdiff_8x8x8_crop.png}
+    \hspace{0.25in}
+    \includegraphics[width=0.14\textwidth]{figs/argon_119_vecdiff_8x8x8_crop.png}
+    \includegraphics[width=0.14\textwidth]{figs/argon_120_vecdiff_8x8x8_crop.png}
+    \hspace{0.25in}
+    \includegraphics[width=0.14\textwidth]{figs/argon_239_vecdiff_8x8x8_crop.png}
+    \includegraphics[width=0.14\textwidth]{figs/argon_240_vecdiff_8x8x8_crop.png}
+    \caption{From left to right, vector difference per patch for Argon bubble timesteps 0, 1, space, 119, 120, space 239, 240. The vector difference is with respect to a patch in the lower left bottom corner of the volume. The number of MFA control points in input data is 64 x 64 x 128. Top row: patch size 4 x 4 x 4. Bottom row: patch size 8 x 8 x 8.}
+    \label{fig:argon_vecdiff}
+\end{figure*}
+
+Next we test how the vector similarity metric behaves when measuring similarity between spatial patches within a single timestep.
+These results are at the resolution of patches, one vector difference per patch. Vector differences are with respect to a reference patch.
+In this first test, we set the reference patch to the lower left bottom corner of the volume, which has a background value of nearly 0.
+This means that the resulting vector difference volume should resemble the original data volume in size and shape.
+(The value ranges differ between original data and vector difference, so the color mapping is not expected to match.)
+Figure~\ref{fig:argon_vecdiff} shows the vector difference for the same sequence of timesteps as Figure~\ref{fig:argon}.
+The top row of Figure~\ref{fig:argon_vecdiff} shows a patch embedding size of 4 x 4 x 4, while the bottom row shows 8 x 8 x 8.
+The larger patch size is a lower resolution representation, as expected.
+Comparing Figure~\ref{fig:argon} and Figure~\ref{fig:argon_vecdiff}, we see that the vector differences within a single timestep correlate with the data values in the same timestep, showing good correspondence between vector similarity and data similarity, even with a larger patch size.
+
+\begin{figure*}[h!]
+    \centering
+    \includegraphics[width=0.25\textwidth]{figs/argon_120_slice_4x4x4_64x64x128_crop.png}
+    \includegraphics[width=0.25\textwidth]{figs/argon_120_slice_8x8x8_64x64x128_crop.png}
+    \caption{Vector difference per patch for Argon bubble timestep 120, with respect to a patch in the center of the volume. The number of MFA control points in input data is 64 x 64 x 128. Left: patch size 4 x 4 x 4. Right: patch size 8 x 8 x 8.}
+    \label{fig:argon_sections}
+\end{figure*}
+
+The next test of vector difference between patches of the same timestep compares neighboring patches to a patch in the center of the volume.
+The expectation is that the center patch will have zero vector difference with itself, and the vector difference will increase as we move farther from the center, with maximum difference at the edges of the volume that have only background data values.
+Figure~\ref{fig:argon_sections} shows 3 cross section planes of the vector difference space, again in resolution of patches.
+The left image shows 4 x 4 x 4 patches, while the right image shows 8 x 8 x 8 patches. We see that the cross sections do indeed show the expected behavior, correlating vector similarity with data similarity within a single timestep.
+The right image is blurred because of the larger patch size (more coarse resolution of vector differences) and has a different value range (different color map) for the same reason, but it also exhibits the desired correlation with data similarity.
+
+\Todo{Add 32x32x64 results to Figure~\ref{fig:argon_sections}.}
+
+
+\subsection{Adaptive Refinement as a Proxy for Feature Extraction}
+
+Next we evaluate whether specific subregions of an MFA model, adaptively refined to fit around a feature, also correlate between vector embedding space and real space.
+We use the MFA adaptive hierarchical model based on overlays for the homomorphic data representation.
+We train the same patch-based autoencoder embedding model on the finest-refined tensor in the MFA model, using timesteps [0, 10, 20, ..., 220, 230, 240] for training.
+We then infer on the same pairs of timesteps as before [0, 1, 119, 120, 239, 240].
+This is an across-timesteps experiment.
+We use a 4 x 4 x 4 patch size and vector size 32 for the embedding.
+Figure~\ref{fig:argon_adaptive} shows timestep 0 of the Argon bubble dataset, with hieararchical adaptive regions in wireframe outlines.
+The innermost cube outlines the most-refined tensor product of the MFA model.
+This is the tensor product that we are embedding in the vector database, and it stands for an extracted feature: the foreground of the data volume, excluding much of the empty background.
+
+\begin{figure*}[h!]
+    \centering
+    \includegraphics[width=0.35\textwidth]{figs/adaptive_argon_0.png}
+    \caption{Adaptively-refined Argon bubble timestep 0, with hierarchical tensor product boundaries shown. The innermost outline is the most refined tensor product that we are using as a proxy for extracting the region of interest (i.e. the feature corresponding to the Argon bubble formation).}
+    \label{fig:argon_adaptive}
+\end{figure*}
+
+The individual Frobenius norms for each of the six test timesteps is given in Table~\ref{tab:results-adaptive-timestep-norms}.
+We can see that the norms of adjacent timesteps look relatively similar compared with the norms at distant timesteps.
+However because the adaptively-refined tensors differ in size and shape across timesteps, we cannot necessarily just do a simple difference between the norms.
+The norms represent data distributions, and two similar norms that are similar can in fact correspond to different distributions because differences between mean and covariance may cancel each other out.
+Instead, we use the Frechet distance fit to Gaussian distributions to compare both location and spread across pairs of timesteps.
+Table~\ref{tab:results-adaptive-timestep-similarity} confirms the vector difference between adjacent timesteps is between 15 and 70 times smaller than that of distant timesteps.
+Note that the Frechet distance does not increase monotonically with timestep distance: the Frechet distance from timestep 0 to 240 is not the largest in the table; nonetheless, the significant increase from adjacent timesteps to further ones validates our hypothesis.
+
+\begin{table}[h!]
+    \caption{Frobenius Norm per Timestep for Last Tensor in Adaptively-Refined MFA}
+    \label{tab:results-adaptive-timestep-norms}
+    \begin{tabular}{ | p{0.10\textwidth}  | p{0.10\textwidth} | }
+        \hline
+        \textbf{Timesteps} & \textbf{Frobenius Norm} \\
+        \hline
+        0   & 8.8774 \\
+        1   & 8.4702 \\
+        119 & 11.7595 \\
+        120 & 12.1549 \\
+        239 & 10.1881 \\
+        240 & 10.6211 \\
+        \hline
+   \end{tabular}
+\end{table}
+
+
+\begin{table}[h!]
+    \caption{Correlation Between Vector Similarity and Timestep Similarity in Adaptively-Refined MFA}
+    \label{tab:results-adaptive-timestep-similarity}
+    \begin{tabular}{ | p{0.10\textwidth}  | p{0.1\textwidth} | }
+        \hline
+        \textbf{Timesteps} & \textbf{Frechet Distance} \\
+        \hline
+        0, 1     & 0.166 \\
+        119, 120 & 0.157 \\
+        239, 240 & 0.188 \\
+        0, 120   & 11.330 \\
+        120, 240 & 2.809 \\
+        0, 240   & 3.411 \\
+        \hline
+   \end{tabular}
+\end{table}
+
+%----------------------------------------------------------------------------
+
+\section {Conclusion}
+
+
+\end{document}
